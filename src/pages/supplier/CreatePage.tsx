@@ -279,7 +279,12 @@ export function SupplierCreatePage() {
           setBusy(true)
           try { await saveQueue.current.catch(() => undefined); const updated = await updateCreationJob(job.id, { departmentId: id }); setJob(current => current ? { ...current, departmentId: updated.departmentId, intake: updated.intake, status: updated.status, result: updated.result } : updated) }
           catch (error) { toast.error(errorText(error)) } finally { setBusy(false) }
-        }}><option value="" disabled>待归类</option>{departments.slice(1).filter(d => !demoOptions || d.id === 'surgery' || d.id === 'general').map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+        }}>
+          <option value="" disabled>待归类</option>
+          {departments.slice(1)
+            .filter(d => !demoOptions || d.id === 'liver-transplant' || d.id === 'general' || d.id === job.departmentId)
+            .map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+        </select>
         {job.intake.catalog?.paperId && <p className="text-gray-600">{demoOptions ? '预置论文已载入，试用界面将按所选场景展示给药、采血记录与结果。' : '示例论文与复现要求已带入，可按需修改后直接生成。'}</p>}
       </section>
       <ol className="cw-steps" aria-label="模型创建阶段">

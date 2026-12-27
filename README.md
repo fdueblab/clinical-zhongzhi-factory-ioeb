@@ -145,7 +145,7 @@ docker compose logs --tail=100 zhongzhi-frontend
 - 主入口为首页、科室模型、创建模型、我的模型。用户页面不再提供 MCP 入口；旧链接显示入口已停用，底层执行接口保持兼容。
 - 科室目录使用 `src/lib/departments.ts` 中的稳定 ID。模型的 `ZZF_CLINICAL_V1` 说明卡新增 `departmentIds`；历史模型仍按专科说明匹配，可从编辑页重新归类。仅修改创建任务所属科室不会使已生成算法失效。
 - 创建时先选择科室，再使用示例论文、上传论文或描述需求。所属科室持久保存在创建任务 `intake.catalog.departmentId` 中，并在保存模型时写入说明卡。
-- 论文目录由后端 `app/resources/clinical_catalog/catalog.json` 管理，覆盖 13 个科室，共 11 篇去重文献。其中 10 篇保存本地 PDF 和可编辑的预设要求；ADNEX 的公开下载源暂不可用，按钮禁用并提示文件未就绪。点击「使用此论文复现」直接创建已附论文的任务，无需手动下载上传，也不依赖期刊网站实时可用。`canCreate` 表示本地材料可用，与算法验收状态 `readiness` 分开。新增文件保留原始 PDF，并记录下载来源、SHA-256 和使用条件；PRIEST 和 ABC₂-SPH 继续保留已核对的补充转录。
+- 论文目录由后端 `app/resources/clinical_catalog/catalog.json` 管理，覆盖 14 个科室，共 12 篇去重文献。其中 10 篇提供本地 PDF 和可编辑的预设要求，另有 1 篇[利奈唑胺预置案例](docs/linezolid-demo.md)可从「肝移植科」和「全科与跨科室」进入。ADNEX 的公开下载源暂不可用，按钮禁用并提示文件未就绪。点击「使用此论文复现」直接创建已附论文的任务，无需手动下载上传，也不依赖期刊网站实时可用。`canCreate` 表示本地材料可用，与算法验收状态 `readiness` 分开。新增文件保留原始 PDF，并记录下载来源、SHA-256 和使用条件；PRIEST 和 ABC₂-SPH 继续保留已核对的补充转录。
 - `GET /api/clinical-creation/catalog` 提供目录；创建任务支持 `departmentId`、`paperId`、`paperVersion`。自动带入仅接受目录内已备齐材料、匹配科室与版本的论文，并检查 PDF 摘要。替换论文会清除旧示例规则与恢复记录。
 - 示例材料完整不等于新生成版本已通过计算或临床验证。当前运行、生成和验证机制保持不变。
 - 本次回归：`npm run typecheck`、`npm run build`、`node --test tests/departments.test.mjs tests/clinicalResult.test.mjs`；后端运行 `python -m pytest tests/integration/test_clinical_creation.py tests/unit/test_reproduction_evidence.py -q`。
