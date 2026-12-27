@@ -15,6 +15,19 @@ test('department IDs agree with the server paper catalog and every department ha
   const catalog = JSON.parse(readFileSync(new URL('../../ioeb_backend/app/resources/clinical_catalog/catalog.json', import.meta.url), 'utf8'))
   assert.deepEqual(departments.slice(1).map(({ id, name }) => ({ id, name })), catalog.departments)
   for (const d of catalog.departments) assert.ok(catalog.papers.some(p => p.departmentIds.includes(d.id)))
+  const examples = (dept) => catalog.papers.filter(p => p.departmentIds.includes(dept)).map(p => p.id)
+  assert.deepEqual(examples('liver-transplant'), ['linezolid-ltr-demo'])
+  assert.deepEqual(examples('surgery'), ['sort'])
+  assert.ok(examples('general').includes('linezolid-ltr-demo'))
+})
+
+test('liver transplant and surgery are distinct, with existing assignments preserved', () => {
+  const transplant = product({ specialty: '肝移植科' })
+  assert.equal(matchesDepartment(transplant, 'liver-transplant'), true)
+  assert.equal(matchesDepartment(transplant, '外科'), false)
+  const existing = product({ specialty: '肝移植科', departmentIds: ['surgery'] })
+  assert.equal(matchesDepartment(existing, '肝移植科'), false)
+  assert.equal(matchesDepartment(existing, '外科'), true)
 })
 
 test('explicit assignment overrides old specialty text and supports cross-department models', () => {

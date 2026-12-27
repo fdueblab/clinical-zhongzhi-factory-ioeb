@@ -11,6 +11,7 @@ export const departments = [
   { id: 'neurology', name: '神经内科', aliases: ['神经内'] },
   { id: 'oncology', name: '肿瘤科', aliases: ['肿瘤'] },
   { id: 'surgery', name: '外科', aliases: ['外科'] },
+  { id: 'liver-transplant', name: '肝移植科', aliases: ['肝移植'] },
   { id: 'obstetrics', name: '妇产科', aliases: ['妇科', '产科', '妇产'] },
   { id: 'pediatrics', name: '儿科', aliases: ['儿科', '儿童'] },
   { id: 'emergency', name: '急诊与重症', aliases: ['急诊', '重症', 'ICU'] },
