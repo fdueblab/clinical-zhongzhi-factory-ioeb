@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { useUnsavedChanges } from '@/lib/useUnsavedChanges'
@@ -8,6 +8,10 @@ import { ClinicalSpecEditor } from '@/components/product/ClinicalSpecEditor'
 import { checkClinicalReference, configureClinicalArtifact, getClinicalArtifact, getClinicalParameters, getClinicalRuns, getMyAlgorithmModels, setClinicalTrialEnabled, type ClinicalAlgorithmArtifact, type ClinicalParameter, type ClinicalRun } from '@/api/services'
 import { isClinicalListed, readClinicalCard } from '@/lib/clinical'
 import type { BackendService } from '@/lib/mappers'
+
+import { article, manual, linezolidScenarios } from '@/features/linezolid/library'
+
+const LinezolidTrial = lazy(() => import('@/features/linezolid/Trial'))
 
 export function SupplierTrialPage() {
   const { user } = useAuth()
@@ -185,9 +189,10 @@ export function SupplierTrialPage() {
     finally { setBusy(false) }
   }
 
-  return <div className="cw-clinical max-w-5xl p-6 lg:p-8 space-y-6">
+  const scenarios = artifact?.serviceId === selectedId ? linezolidScenarios(artifact) : undefined
+  return <div className={scenarios ? 'cw-clinical max-w-7xl p-5 space-y-4' : 'cw-clinical max-w-5xl p-6 lg:p-8 space-y-6'}>
     <button onClick={() => { if ((!dirty && !referenceDirty) || window.confirm('设置尚未保存，是否离开？')) navigate('/supplier/products') }} className="text-sm text-blue-600">← 我的模型</button>
-    <div><h1 className="text-2xl font-bold">模型试用</h1><p className="text-sm text-gray-500 mt-1">先核对适用条件，再填写指标查看结果。</p></div>
+    <div><h1 className="text-2xl font-bold">模型试用</h1><p className="text-sm text-gray-500 mt-1">{scenarios ? '核对示例记录，查看不同场景的模型结果。' : '先核对适用条件，再填写指标查看结果。'}</p></div>
     <section className="bg-white border rounded-2xl p-5">
       <label className="text-sm font-semibold">选择模型<select value={selectedId} disabled={busy} onChange={(event) => selectModel(event.target.value)} className="block w-full border rounded-xl p-2 mt-2"><option value="">请选择</option>{models.map((model) => <option key={model.id} value={model.id}>{model.name}</option>)}</select></label>
       {!loading && models.length === 0 && <p className="text-sm text-gray-500 mt-3">还没有可配置的临床模型。<button onClick={() => navigate('/supplier/create')} className="text-blue-600 ml-1">创建模型</button></p>}
@@ -197,8 +202,20 @@ export function SupplierTrialPage() {
     {artifact && <>
       <div className="cw-model-heading"><h2>{models.find(model => model.id === selectedId)?.name || artifact.spec.title || '当前模型'}</h2><span>版本 {artifact.version} · {artifact.status === 'ready' ? '可试用 · 样例运行通过' : '需要完善试用设置'}</span></div>
       <nav className="cw-tab-nav" aria-label="模型工作区">{([['trial', '在线试用'], ['evidence', '说明与依据'], ['settings', '试用设置 · 作者']] as const).filter(([value]) => value !== 'settings' || isOwner).map(([value, label]) => <button key={value} aria-pressed={tab === value} onClick={() => setTab(value)}>{label}</button>)}</nav>
-      <div hidden={tab !== 'trial'}><ClinicalTrialPanel key={selectedId + '-' + revision} modelId={selectedId} isAuthenticated />{artifact.status !== 'ready' && isOwner && <button className="cw-button mt-4" onClick={() => setTab('settings')}>完善试用设置</button>}</div>
-      <section hidden={tab !== 'evidence'} className="cw-panel cw-form-stack"><h2>模型说明与依据</h2><dl className="cw-summary"><div><dt>用途</dt><dd>{artifact.spec.description || '尚未提供用途说明'}</dd></div><div><dt>适用条件</dt><dd>{artifact.spec.clinicalScope || '尚未提供，请向作者核对适用条件'}</dd></div><div><dt>输出含义</dt><dd>{artifact.spec.output?.description || '尚未提供输出说明'}</dd></div><div><dt>原文对照</dt><dd>{artifact.source?.referenceCheck ? artifact.source.referenceCheck.citation : '暂无原文对照记录'}</dd></div></dl><p className="text-sm text-gray-500">样例运行通过仅表示该样例可以运行，不代表临床有效性已得到验证。</p></section>
+      <div hidden={tab !== 'trial'}>
+        {scenarios ? (
+          <Suspense fallback={<p role="status">正在加载模型试用界面…</p>}>
+            <LinezolidTrial key={selectedId + '-' + artifact.version} modelId={selectedId} version={artifact.version} scenarios={scenarios} />
+          </Suspense>
+        ) : <ClinicalTrialPanel key={selectedId + '-' + revision} modelId={selectedId} isAuthenticated />}
+        {artifact.status !== 'ready' && isOwner && <button className="cw-button mt-4" onClick={() => setTab('settings')}>完善试用设置</button>}
+      </div>
+      <section hidden={tab !== 'evidence'} className="cw-panel cw-form-stack"><h2>模型说明与依据</h2>
+        {scenarios && <div className="flex flex-wrap gap-4 text-sm text-blue-700">
+          <a href={article} target="_blank" rel="noreferrer">论文原文</a>
+          <a href={manual + '#page=2'} target="_blank" rel="noreferrer">原版工具使用指南</a>
+        </div>}
+        <dl className="cw-summary"><div><dt>用途</dt><dd>{artifact.spec.description || '尚未提供用途说明'}</dd></div><div><dt>适用条件</dt><dd>{artifact.spec.clinicalScope || '尚未提供，请向作者核对适用条件'}</dd></div><div><dt>输出含义</dt><dd>{artifact.spec.output?.description || '尚未提供输出说明'}</dd></div><div><dt>原文对照</dt><dd>{artifact.source?.referenceCheck ? artifact.source.referenceCheck.citation : '暂无原文对照记录'}</dd></div></dl><p className="text-sm text-gray-500">样例运行通过仅表示该样例可以运行，不代表临床有效性已得到验证。</p></section>
       <div hidden={tab !== 'settings' || !isOwner} className="space-y-5">
       <section className="bg-white border rounded-2xl p-5 space-y-3">
         <h2 className="font-semibold">运行状态：{artifact.status === 'ready' ? '样例验证通过' : '待配置或验证失败'}</h2>

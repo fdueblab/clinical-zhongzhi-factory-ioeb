@@ -4,6 +4,7 @@ import type { AmlGenerateResult } from './scenarioDev'
 export type CreationMode = 'conversation' | 'paper'
 export type CreationStatus = 'draft' | 'running' | 'completed' | 'failed' | 'interrupted' | 'published' | 'needs_review'
 
+export type DemoOptions = { compare: boolean; follow: boolean }
 export type CreationJob = {
   id: string
   mode: CreationMode
@@ -13,7 +14,7 @@ export type CreationJob = {
   notes: string
   departmentId: string
   messages: Array<{ role: 'user' | 'assistant'; text: string }>
-  intake: { formDraft?: Record<string, unknown>; status?: string; hint?: string; catalog?: { departmentId?: string; paperId?: string; paperVersion?: string; sourceType?: string } }
+  intake: { formDraft?: Record<string, unknown>; status?: string; hint?: string; catalog?: { departmentId?: string; paperId?: string; paperVersion?: string; sourceType?: string; demoOptions?: DemoOptions } }
   referenceName: string
   referencePreview: string
   referenceReviewed: boolean
@@ -41,7 +42,7 @@ export async function getCreationJob(id: string): Promise<CreationJob> {
   return data.job
 }
 
-export async function updateCreationJob(id: string, patch: Partial<Pick<CreationJob, 'name' | 'description' | 'notes' | 'referenceReviewed' | 'departmentId'>>): Promise<CreationJob> {
+export async function updateCreationJob(id: string, patch: Partial<Pick<CreationJob, 'name' | 'description' | 'notes' | 'referenceReviewed' | 'departmentId'>> & { demoOptions?: DemoOptions }): Promise<CreationJob> {
   const data = await apiClient.patch(`/clinical-creation/jobs/${id}`, patch) as { job: CreationJob }
   return data.job
 }

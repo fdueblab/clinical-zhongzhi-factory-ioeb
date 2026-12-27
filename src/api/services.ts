@@ -62,11 +62,19 @@ export async function getPublicClinicalServiceById(id: string) {
 export interface ClinicalAlgorithmArtifact {
   serviceId: string
   version: number
+  codeSha256?: string
   status: 'ready' | 'draft' | 'needs_configuration' | string
   validationError?: string
   publicTrialEnabled?: boolean
   smokeInput?: Record<string, unknown>
-  source?: { reproductionMode?: boolean; referenceCheck?: ClinicalReferenceCheckResult }
+  source?: {
+    reproductionMode?: boolean
+    referenceCheck?: ClinicalReferenceCheckResult
+    presetDemo?: {
+      paperId: string; paperVersion: string; demoOnly: boolean
+      artifactVersion: number; sourceSha256: string; scenarios: string[]
+    }
+  }
   spec: {
     title?: string
     description?: string

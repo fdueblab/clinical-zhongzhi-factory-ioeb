@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/clinicalEvaluation.test.mjs",
+    "test": "node --test tests/clinicalEvaluation.test.mjs tests/linezolidModel.test.mjs tests/linezolidLibrary.test.mjs",
     "build": "vite build",
     "preview": "vite preview"
   },

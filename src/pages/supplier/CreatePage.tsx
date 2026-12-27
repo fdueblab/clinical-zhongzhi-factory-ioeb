@@ -4,13 +4,15 @@ import { toast } from 'sonner'
 import { useUnsavedChanges } from '@/lib/useUnsavedChanges'
 import { useAuth } from '@/auth/AuthContext'
 import { departments } from '@/lib/departments'
+import { linezolidOptions } from '@/features/linezolid/library'
+import { ScenarioOptions } from '@/features/linezolid/ScenarioOptions'
 import { PaperPicker } from '@/components/clinical/PaperPicker'
 import type { ClinicalPaper } from '@/api/clinicalCatalog'
 import {
   createCreationJob, getCreationJob, listCreationJobs, openCreationReference,
   publishCreationJob, sendCreationMessage, startCreationGeneration,
   updateCreationJob, uploadCreationReference,
-  type CreationJob, type CreationMode,
+  type CreationJob, type CreationMode, type DemoOptions,
 } from '@/api/clinicalCreation'
 
 const statusLabel: Record<CreationJob['status'], string> = {
@@ -31,6 +33,7 @@ export function SupplierCreatePage() {
   const [sourceTab, setSourceTab] = useState<'examples' | 'upload' | 'conversation'>('examples')
   const { user } = useAuth()
   const [job, setJob] = useState<CreationJob | null>(null)
+  const demoOptions = linezolidOptions(job)
   const [recent, setRecent] = useState<CreationJob[]>([])
   const [showAllRecent, setShowAllRecent] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -111,7 +114,7 @@ export function SupplierCreatePage() {
     try {
       const created = await createCreationJob('paper', '', { departmentId, paperId: paper.id, paperVersion: paper.version })
       navigate(`/supplier/create/task/${created.id}`)
-      toast.success('示例论文已载入，可修改复现要求后直接生成')
+      toast.success(paper.demoOnly ? '示例论文已载入，请确认试用场景' : '示例论文已载入，可修改复现要求后直接生成')
     } catch (error) { toast.error(errorText(error)) }
     finally { setBusy(false) }
   }
@@ -137,11 +140,17 @@ export function SupplierCreatePage() {
     } finally { setBusy(false); setUploading(false) }
   }
 
-  async function save(patch: Partial<Pick<CreationJob, 'name' | 'description' | 'notes' | 'referenceReviewed'>>) {
+  function changeScenarios(next: DemoOptions) {
+    if (!job || !demoOptions) return
+    edit({ intake: { ...job.intake, catalog: { ...job.intake.catalog, demoOptions: next } } })
+    void save({ demoOptions: next })
+  }
+
+  async function save(patch: Parameters<typeof updateCreationJob>[1]) {
     if (!job) return
     const id = job.id
     const version = editVersion.current
-    const fullPatch = { name: job.name, description: job.description, notes: job.notes, referenceReviewed: job.referenceReviewed, ...patch }
+    const fullPatch = { name: job.name, description: job.description, notes: job.notes, referenceReviewed: job.referenceReviewed, ...(demoOptions && { demoOptions }), ...patch }
     setSaving(true); setSaveState('保存中…')
     const request = saveQueue.current.catch(() => undefined).then(() => updateCreationJob(id, fullPatch))
     saveQueue.current = request
@@ -190,6 +199,7 @@ export function SupplierCreatePage() {
       await saveQueue.current.catch(() => undefined)
       const saved = await updateCreationJob(job.id, {
         name: job.name, description: job.description || '依据上传论文复现其中可完整实现的公式或预测模型；缺少必要参数时明确报告。', notes: job.notes,
+        ...(demoOptions && { demoOptions }),
       })
       setDirty(false); setSaveState('已保存')
       const started = await startCreationGeneration(saved.id)
@@ -269,8 +279,8 @@ export function SupplierCreatePage() {
           setBusy(true)
           try { await saveQueue.current.catch(() => undefined); const updated = await updateCreationJob(job.id, { departmentId: id }); setJob(current => current ? { ...current, departmentId: updated.departmentId, intake: updated.intake, status: updated.status, result: updated.result } : updated) }
           catch (error) { toast.error(errorText(error)) } finally { setBusy(false) }
-        }}><option value="" disabled>待归类</option>{departments.slice(1).map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
-        {job.intake.catalog?.paperId && <p className="text-gray-600">示例论文与复现要求已带入，可按需修改后直接生成。</p>}
+        }}><option value="" disabled>待归类</option>{departments.slice(1).filter(d => !demoOptions || d.id === 'surgery' || d.id === 'general').map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+        {job.intake.catalog?.paperId && <p className="text-gray-600">{demoOptions ? '预置论文已载入，试用界面将按所选场景展示给药、采血记录与结果。' : '示例论文与复现要求已带入，可按需修改后直接生成。'}</p>}
       </section>
       <ol className="cw-steps" aria-label="模型创建阶段">
         {(job.mode === 'paper' ? ['论文与要求', '生成并保存', '试用验证'] : ['提供材料', '核对内容', '生成并保存', '试用验证']).map((label, index) => {
@@ -309,7 +319,8 @@ export function SupplierCreatePage() {
         </label>
         <fieldset disabled={busy} className="space-y-4">
           <label className="block text-sm">模型名称<input value={job.name} maxLength={100} onChange={event => edit({ name: event.target.value })} onBlur={() => void save({ name: job.name })} placeholder="上传后自动填写，可修改" className="mt-1 w-full rounded-xl border p-2.5" /></label>
-          <label className="block text-sm font-medium">希望复现的部分（选填）<textarea value={job.notes} maxLength={5000} onChange={event => edit({ notes: event.target.value })} onBlur={() => void save({ notes: job.notes })} placeholder="例如：只复现表 2 的评分公式，输入年龄和检查指标，输出总分及风险分层。留空则由系统识别论文中的可复现方法。" rows={5} className="mt-2 w-full rounded-xl border p-3 font-normal" /></label>
+          {demoOptions && <ScenarioOptions value={demoOptions} onChange={changeScenarios} />}
+          <label className="block text-sm font-medium">{demoOptions ? '临床需求备注（选填）' : '希望复现的部分（选填）'}<textarea value={job.notes} maxLength={5000} onChange={event => edit({ notes: event.target.value })} onBlur={() => void save({ notes: job.notes })} placeholder={demoOptions ? '可补充本次试用的目的。' : '例如：只复现表 2 的评分公式，输入年龄和检查指标，输出总分及风险分层。留空则由系统识别论文中的可复现方法。'} rows={demoOptions ? 3 : 5} className="mt-2 w-full rounded-xl border p-3 font-normal" /></label>
           <p className="text-xs text-gray-500">{saveState} · 点击生成会保存当前复现要求。</p>
           {missing && <p role="status" className="text-sm text-gray-600">{missing}</p>}
           <button disabled={busy || Boolean(missing)} onClick={() => void generate()} className="cw-button disabled:opacity-50">{uploading ? '正在上传…' : busy ? '正在提交…' : job.status === 'completed' ? '重新生成模型' : '生成模型'}</button>
@@ -335,10 +346,12 @@ export function SupplierCreatePage() {
 
       {(job.status === 'completed' || job.status === 'published') && !revising && job.result && <section className="space-y-3 rounded-2xl border bg-white p-5">
         <h2 className="font-semibold">{job.status === 'published' ? '模型已保存' : '模型已生成，请核对后保存'}</h2>
-        <dl className="cw-summary"><div><dt>模型名称</dt><dd>{job.result.model_name || job.name}</dd></div><div><dt>适用范围</dt><dd>{job.result.algorithm_spec?.clinicalScope || job.result.model_summary?.usage_scenarios?.join('；') || '尚未提供，请在试用前核对'}</dd></div><div><dt>输入指标</dt><dd>{job.result.algorithm_spec?.inputs?.map(field => (field.label || field.name) + (field.unit ? '（' + field.unit + '）' : '')).join('、') || job.result.model_summary?.input_description || '尚待完善'}</dd></div><div><dt>输出结果</dt><dd>{job.result.algorithm_spec?.output?.description || job.result.model_summary?.output_description || '尚待完善'}</dd></div></dl>
+        <dl className="cw-summary"><div><dt>模型名称</dt><dd>{job.result.model_name || job.name}</dd></div><div><dt>适用范围</dt><dd>{job.result.algorithm_spec?.clinicalScope || job.result.model_summary?.usage_scenarios?.join('；') || '尚未提供，请在试用前核对'}</dd></div><div><dt>输入指标</dt><dd>{(demoOptions && job.result.model_summary?.input_description) || job.result.algorithm_spec?.inputs?.map(field => (field.label || field.name) + (field.unit ? '（' + field.unit + '）' : '')).join('、') || job.result.model_summary?.input_description || '尚待完善'}</dd></div><div><dt>输出结果</dt><dd>{job.result.algorithm_spec?.output?.description || job.result.model_summary?.output_description || '尚待完善'}</dd></div>
+          {demoOptions && <div><dt>试用场景</dt><dd>{job.result.algorithm_spec?.inputs?.[0]?.options?.join('、')}</dd></div>}
+        </dl>
         <p className="text-sm">{job.result.model_summary?.purpose || job.description}</p>
-        {job.mode === 'paper' && <p className="text-sm text-amber-700">已生成计算实现，仍需对照论文核对。合成样例和模型自行编写的测试不等于独立临床验证。</p>}
-        <p className="text-xs text-gray-600">{job.result.algorithm_spec?.inputs?.length && job.result.smoke_input ? '已提供输入规范与合成样例；保存时将运行样例验证。' : '运行规范尚不完整；保存后需在试用配置页补充。'}</p>
+        {job.mode === 'paper' && !demoOptions && <p className="text-sm text-amber-700">已生成计算实现，仍需对照论文核对。合成样例和模型自行编写的测试不等于独立临床验证。</p>}
+        <p className="text-xs text-gray-600">{demoOptions ? '已载入预置模型，所选场景已通过示例运行核对。' : job.result.algorithm_spec?.inputs?.length && job.result.smoke_input ? '已提供输入规范与合成样例；保存时将运行样例验证。' : '运行规范尚不完整；保存后需在试用配置页补充。'}</p>
         {job.result.model_summary?.limitations && <p className="text-sm text-amber-700">限制：{job.result.model_summary.limitations}</p>}
         <details><summary className="cursor-pointer text-sm text-blue-600">技术详情：运行规范与源码</summary><pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap rounded-xl bg-gray-50 p-3 text-xs">{JSON.stringify(job.result.algorithm_spec || {}, null, 2)}\n\n{job.result.generated_code}</pre></details>
         {job.status === 'completed' && <button onClick={() => void publish()} disabled={busy} className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{busy ? '保存中…' : '保存并试用'}</button>}
