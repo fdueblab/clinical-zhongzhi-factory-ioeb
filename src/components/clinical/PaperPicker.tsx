@@ -24,8 +24,8 @@ export function PaperPicker({ departmentId, busy, onSelect }: {
     <p className="text-sm text-gray-600">选择论文后，平台自动载入论文和预设复现要求，无需下载上传。</p>
     {relevant.map(p => <article key={p.id} className="rounded-xl border bg-white p-5 space-y-3">
       <div className="flex items-start justify-between gap-3"><h3 className="font-semibold">{p.modelName}</h3><span className="shrink-0 text-xs text-gray-500">{p.year}</span></div>
-      <p className="text-sm text-gray-600">自动载入论文，可修改复现要求后生成模型。</p>
-      <p className="text-xs text-gray-500">{p.canCreate ? '论文已收录 · 已预设复现要求' : '论文文件暂不可用，请稍后重试'}</p>
+      <p className="text-sm text-gray-600">{p.demoOnly ? p.scope : '自动载入论文，可修改复现要求后生成模型。'}</p>
+      <p className="text-xs text-gray-500">{p.canCreate ? (p.demoOnly ? '论文已收录 · 预置案例' : '论文已收录 · 已预设复现要求') : '论文文件暂不可用，请稍后重试'}</p>
       <div className="flex flex-wrap items-center gap-4">
         <button disabled={busy || !p.canCreate} onClick={() => onSelect(p)} className="cw-button disabled:opacity-50">{busy ? '正在处理…' : '使用此论文复现'}</button>
         <a className="text-sm text-blue-700" href={p.sourceUrl} target="_blank" rel="noreferrer">查看原文</a>

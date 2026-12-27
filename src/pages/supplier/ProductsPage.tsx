@@ -7,6 +7,7 @@ import { completenessOf, mapServices, type AlgorithmProduct } from '@/lib/mapper
 import { Badge } from '@/components/ui/Badge'
 import { Btn } from '@/components/ui/Btn'
 import { BLUE } from '@/lib/constants'
+import { linezolidCard } from '@/features/linezolid/library'
 import { isClinicalListed, readClinicalCard } from '@/lib/clinical'
 
 type FilterKey = 'all' | 'listed' | 'draft' | 'trialable' | 'unclassified'
@@ -123,7 +124,10 @@ export function SupplierProductsPage() {
               暂无符合条件的模型，点击“创建临床模型”开始。
             </div>
           ) : (
-            filtered.map((p) => (
+            filtered.map((p) => {
+            const card = readClinicalCard(p.raw)
+            const preset = linezolidCard(card)
+            return (
               <div key={p.id} className="bg-white rounded-2xl border border-black/5 p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div>
@@ -139,13 +143,14 @@ export function SupplierProductsPage() {
                     </Badge>
                   ))}
                   {p.trialable && <Badge color="blue">可试用</Badge>}
-                  <Badge color={isClinicalListed(p.raw) ? 'green' : 'amber'}>{isClinicalListed(p.raw) ? '临床目录已审核' : p.raw.domain !== 'health' || !readClinicalCard(p.raw) ? '待归类' : readClinicalCard(p.raw)?.reviewStatus === 'rejected' ? '临床目录审核未通过' : '临床目录待审核'}</Badge>
+                  {preset && <Badge color="gray">预置案例</Badge>}
+                  <Badge color={isClinicalListed(p.raw) ? 'green' : 'amber'}>{isClinicalListed(p.raw) ? '临床目录已审核' : p.raw.domain !== 'health' || !card ? '待归类' : card.reviewStatus === 'rejected' ? '临床目录审核未通过' : '临床目录待审核'}</Badge>
                 </div>
                 <div className="grid grid-cols-2 gap-2 mt-3 text-xs text-gray-500">
-                  <div>输入：{p.inputType}</div>
-                  <div>输出：{p.outputType}</div>
+                  <div>输入：{preset?.inputs || p.inputType}</div>
+                  <div>输出：{preset?.output || p.outputType}</div>
                   <div>公开试用：{p.raw.onlineUsage?.publicTrialEnabled ? '已开启' : '未开启'}</div>
-                  <div>场景：{p.domainLabel}</div>
+                  <div>场景：{preset?.specialty || p.domainLabel}</div>
                 </div>
                 <div className="flex flex-wrap gap-2 mt-4">
                   {p.status === 'draft' ? <button className="px-3 py-1.5 text-xs font-semibold text-blue-600 bg-blue-50 rounded-lg" onClick={() => navigate(`/supplier/create?draft=${p.id}`)}>继续编辑草稿</button> : <button className="px-3 py-1.5 text-xs font-semibold text-blue-600 bg-blue-50 rounded-lg" onClick={() => navigate(`/supplier/products/${p.id}/edit`)}>编辑模型资料</button>}
@@ -170,7 +175,8 @@ export function SupplierProductsPage() {
                   </button>}
                 </div>
               </div>
-            ))
+            )
+          })
           )}
         </div>
 
